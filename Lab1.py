@@ -1,113 +1,123 @@
-import pandas as pd
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
-import os
 
-# Đường dẫn tới file dữ liệu
-file_path = 'D:\Khai_Pha_Du_Lieu\\vgsales.csv'
 
-# Đọc file CSV vào một DataFrame
-try:
-    df_original = pd.read_csv(file_path)
-    df = df_original.copy()
-    print("Tải dữ liệu thành công!")
-except FileNotFoundError:
-    print(f"Lỗi: Không tìm thấy file tại đường dẫn '{file_path}'. Vui lòng kiểm tra lại.")
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "vgsales.csv"
+OUTPUT_DIR = BASE_DIR / "outputs"
 
-# Xem 5 dòng đầu tiên
-print("5 dòng dữ liệu đầu tiên:")
-print(df.head())
 
-# Xem kích thước của DataFrame
-print(f"\nKích thước của bộ dữ liệu (số dòng, số cột): {df.shape}")
+def load_data() -> pd.DataFrame:
+    """Load the video game sales dataset from the project directory."""
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(f"Khong tim thay file du lieu: {DATA_PATH}")
 
-# Xem thông tin tổng quan
-print("\nThông tin tổng quan về DataFrame:")
-df.info()
+    return pd.read_csv(DATA_PATH)
 
-# Xem thống kê mô tả
-print("\nThống kê mô tả:")
-print(df.describe(include='all'))
 
-# Đếm giá trị thiếu
-missing_values = df.isnull().sum()
-print("\nSố lượng giá trị thiếu trong mỗi cột:")
-print(missing_values[missing_values > 0])
+def clean_data(df: pd.DataFrame) -> pd.DataFrame:
+    """Clean missing values and normalize year data."""
+    cleaned = df.dropna(subset=["Year", "Publisher"]).copy()
+    cleaned["Year"] = cleaned["Year"].astype(int)
+    cleaned.drop_duplicates(inplace=True)
+    return cleaned
 
-# Loại bỏ các hàng thiếu Year hoặc Publisher
-df.dropna(subset=['Year', 'Publisher'], inplace=True)
 
-# Kiểm tra lại kích thước
-print(f"\nKích thước mới sau khi xóa giá trị thiếu: {df.shape}")
+def save_current_plot(file_name: str) -> None:
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    plt.tight_layout()
+    plt.savefig(OUTPUT_DIR / file_name, dpi=160)
+    plt.close()
 
-# Chuyển Year sang số nguyên
-df['Year'] = df['Year'].astype(int)
 
-# Kiểm tra kiểu dữ liệu
-print("\nKiểu dữ liệu sau khi làm sạch:")
-print(df.dtypes)
+def describe_dataset(df: pd.DataFrame, cleaned: pd.DataFrame) -> None:
+    print("5 dong du lieu dau tien:")
+    print(df.head())
 
-# Đếm số lượng trùng
-duplicate_rows = df.duplicated().sum()
-print(f"\nSố lượng hàng trùng lặp: {duplicate_rows}")
+    print(f"\nKich thuoc ban dau: {df.shape}")
+    print(f"Kich thuoc sau lam sach: {cleaned.shape}")
 
-# Xóa trùng nếu có
-if duplicate_rows > 0:
-    df.drop_duplicates(inplace=True)
-    print("Đã loại bỏ các hàng trùng lặp.")
-    print(f"Kích thước cuối cùng: {df.shape}")
+    print("\nThong tin tong quan:")
+    df.info()
 
-# ======= Scatter Plot =======
-plt.figure(figsize=(10, 6))
+    print("\nThong ke mo ta:")
+    print(df.describe(include="all"))
 
-df_sample = df_original.sample(n=min(1000, len(df_original)), random_state=1)
+    missing_values = df.isnull().sum()
+    print("\nGia tri thieu:")
+    print(missing_values[missing_values > 0])
 
-sns.scatterplot(data=df_sample, x='NA_Sales', y='Global_Sales', alpha=0.5)
-plt.title('Mối quan hệ giữa Doanh thu Bắc Mỹ và Doanh thu Toàn cầu', fontsize=16)
-plt.xlabel('Doanh thu Bắc Mỹ (triệu bản)', fontsize=12)
-plt.ylabel('Doanh thu Toàn cầu (triệu bản)', fontsize=12)
-plt.show()
+    duplicate_rows = df.duplicated().sum()
+    print(f"\nSo luong hang trung lap: {duplicate_rows}")
 
-# ======= Bar Chart: Top 5 Genres =======
-df_cleaned = df_original.dropna(subset=['Year', 'Publisher']).copy()
-df_cleaned['Year'] = df_cleaned['Year'].astype(int)
 
-plt.figure(figsize=(10, 6))
-df_cleaned['Genre'].value_counts().head(5).plot(
-    kind='bar',
-    color=sns.color_palette('viridis')
-)
-plt.title('Top 5 Thể loại Game theo Số lượng', fontsize=16)
-plt.xlabel('Thể loại', fontsize=12)
-plt.ylabel('Số lượng Game', fontsize=12)
-plt.xticks(rotation=45)
-plt.show()
+def create_charts(df: pd.DataFrame, cleaned: pd.DataFrame) -> None:
+    sns.set_theme(style="whitegrid")
 
-# ======= Line Chart: Games per Year =======
-games_per_year = df.groupby('Year')['Name'].count()
+    sample = df.sample(n=min(1000, len(df)), random_state=1)
+    plt.figure(figsize=(10, 6))
+    sns.scatterplot(data=sample, x="NA_Sales", y="Global_Sales", alpha=0.5)
+    plt.title("Moi quan he giua doanh thu Bac My va doanh thu toan cau")
+    plt.xlabel("Doanh thu Bac My (trieu ban)")
+    plt.ylabel("Doanh thu toan cau (trieu ban)")
+    save_current_plot("na_sales_vs_global_sales.png")
 
-plt.figure(figsize=(15, 6))
-games_per_year.plot(kind='line', marker='o')
-plt.title('Số lượng Game Phát hành qua các Năm', fontsize=16)
-plt.ylabel('Số lượng Game', fontsize=12)
-plt.xlabel('Năm', fontsize=12)
-plt.grid(True)
-plt.xlim(1980, 2017)
-plt.show()
+    plt.figure(figsize=(10, 6))
+    cleaned["Genre"].value_counts().head(5).plot(
+        kind="bar",
+        color=sns.color_palette("viridis"),
+    )
+    plt.title("Top 5 the loai game theo so luong")
+    plt.xlabel("The loai")
+    plt.ylabel("So luong game")
+    plt.xticks(rotation=45)
+    save_current_plot("top_5_genres.png")
 
-# ======= Boxplot Top 5 Genres =======
-top_5_genres = df_cleaned['Genre'].value_counts().head(5).index
-df_top_genres = df_cleaned[df_cleaned['Genre'].isin(top_5_genres)]
+    games_per_year = cleaned.groupby("Year")["Name"].count()
+    plt.figure(figsize=(15, 6))
+    games_per_year.plot(kind="line", marker="o")
+    plt.title("So luong game phat hanh qua cac nam")
+    plt.ylabel("So luong game")
+    plt.xlabel("Nam")
+    plt.grid(True)
+    plt.xlim(1980, 2017)
+    save_current_plot("games_per_year.png")
 
-plt.figure(figsize=(14, 8))
-sns.boxplot(
-    data=df_top_genres,
-    x='Genre',
-    y='Global_Sales',
-    palette='pastel'
-)
-plt.title('Phân bố Doanh thu Toàn cầu của Top 5 Thể loại Game', fontsize=16)
-plt.xlabel('Thể loại', fontsize=12)
-plt.ylabel('Doanh thu Toàn cầu (triệu bản)', fontsize=12)
-plt.ylim(0, 10)
-plt.show()
+    top_5_genres = cleaned["Genre"].value_counts().head(5).index
+    top_genres_data = cleaned[cleaned["Genre"].isin(top_5_genres)]
+    plt.figure(figsize=(14, 8))
+    sns.boxplot(data=top_genres_data, x="Genre", y="Global_Sales", hue="Genre", palette="pastel", legend=False)
+    plt.title("Phan bo doanh thu toan cau cua top 5 the loai game")
+    plt.xlabel("The loai")
+    plt.ylabel("Doanh thu toan cau (trieu ban)")
+    plt.ylim(0, 10)
+    save_current_plot("global_sales_distribution_top_genres.png")
+
+
+def print_insights(cleaned: pd.DataFrame) -> None:
+    top_genre = cleaned["Genre"].value_counts().idxmax()
+    top_platform = cleaned["Platform"].value_counts().idxmax()
+    best_selling = cleaned.sort_values("Global_Sales", ascending=False).iloc[0]
+    release_peak_year = cleaned.groupby("Year")["Name"].count().idxmax()
+
+    print("\nNhan xet nhanh:")
+    print(f"- The loai co nhieu game nhat: {top_genre}")
+    print(f"- Nen tang co nhieu game nhat: {top_platform}")
+    print(f"- Game co doanh thu toan cau cao nhat: {best_selling['Name']} ({best_selling['Global_Sales']} trieu ban)")
+    print(f"- Nam co nhieu game phat hanh nhat: {release_peak_year}")
+    print(f"- Bieu do da duoc luu trong thu muc: {OUTPUT_DIR}")
+
+
+def main() -> None:
+    original = load_data()
+    cleaned = clean_data(original)
+    describe_dataset(original, cleaned)
+    create_charts(original, cleaned)
+    print_insights(cleaned)
+
+
+if __name__ == "__main__":
+    main()
